@@ -26,11 +26,11 @@ The greeting can be shared with relationship, message, theme, and music options 
 /?type=special&message=May%20your%20year%20be%20wonderful
 ```
 
-`type` supports `friend`, `family`, `colleague`, `professional`, `special`, and `general`. `theme` accepts `royal-gold`, `midnight-blue`, `purple-galaxy`, or `snowy-wonderland`; `music=1` enables music after the first user interaction. Legacy `name` and `sender` parameters are ignored. Optional custom message text is included in the URL and visible to anyone who receives or forwards it; do not include confidential details.
+`type` supports `friend`, `family`, `colleague`, `professional`, `special`, and `general`. `theme` accepts `royal-gold`, `midnight-blue`, or `purple-galaxy`; `music=1` enables music after the first user interaction. The top controls let visitors switch among the three themes and choose Flute & Piano, Gentle Piano, or Starlight Bells. Legacy `name` and `sender` parameters are ignored. Optional custom message text is included in the URL and visible to anyone who receives or forwards it; do not include confidential details.
 
 ## Audio, privacy, and accessibility
 
-An original, gentle flute-led melody with soft piano arpeggios is synthesized locally in the browser, so missing audio files or network access cannot break the greeting. Music starts only after a user gesture. Music and volume preferences may be stored locally; names and wishes are never stored. A private wish remains in memory only and disappears when the page is refreshed. Reduced-motion preferences disable fireworks and confetti, and users can skip the cinematic sequence.
+Original flute-and-piano, gentle piano, and starlight-bell arrangements are synthesized locally in the browser, so missing audio files or network access cannot break the greeting. Music starts only after a user gesture. Music, track, and volume preferences may be stored locally; names and wishes are never stored. A private wish remains in memory only and disappears when the page is refreshed. Reduced-motion preferences disable fireworks and confetti, and users can skip the cinematic sequence.
 
 ## Sharing and download
 

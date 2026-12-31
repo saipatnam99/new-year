@@ -15,6 +15,7 @@ import {
   MoonStar,
   Music2,
   Pause,
+  Palette,
   Sparkles,
   Trophy,
   Volume2,
@@ -24,7 +25,11 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { gsap } from "gsap";
 import Fireworks from "@/components/animations/fireworks";
-import { createCelebrationTrack } from "@/lib/music";
+import {
+  createCelebrationTrack,
+  musicStyles,
+  type MusicStyle,
+} from "@/lib/music";
 import {
   getPersonalization,
   getRelationshipGreeting,
@@ -48,6 +53,18 @@ const wishes = [
   { title: "Peace", text: "May your heart always find peace, love, and positivity.", icon: MoonStar },
 ];
 
+const themeOptions: { value: ThemeName; label: string; color: string }[] = [
+  { value: "royal-gold", label: "Royal Gold", color: "#ffd700" },
+  { value: "midnight-blue", label: "Midnight Blue", color: "#bddcff" },
+  { value: "purple-galaxy", label: "Purple Galaxy", color: "#dfbaff" },
+];
+
+const musicLabels: Record<MusicStyle, string> = {
+  "flute-piano": "Flute & Piano",
+  "gentle-piano": "Gentle Piano",
+  "starlight-bells": "Starlight Bells",
+};
+
 type CountdownParts = { days: number; hours: number; minutes: number; seconds: number };
 type NewYearExperienceProps = {
   initialDetails: GreetingDetails;
@@ -66,6 +83,96 @@ function formatCountdown(milliseconds: number): CountdownParts {
 
 function countdownText(parts: CountdownParts) {
   return `${parts.days}d ${String(parts.hours).padStart(2, "0")}h ${String(parts.minutes).padStart(2, "0")}m ${String(parts.seconds).padStart(2, "0")}s`;
+}
+
+function ThemePicker({
+  value,
+  onChange,
+}: {
+  value: ThemeName;
+  onChange: (theme: ThemeName) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const current = themeOptions.find((theme) => theme.value === value) ?? themeOptions[0];
+
+  return (
+    <div className="picker-wrap">
+      <button
+        className="icon-control picker-trigger"
+        type="button"
+        aria-label={`Change theme, current theme: ${current.label}`}
+        aria-expanded={open}
+        aria-haspopup="true"
+        onClick={() => setOpen((isOpen) => !isOpen)}
+      >
+        <Palette size={16} />
+        <span>THEME</span>
+      </button>
+      {open && (
+        <div className="picker-menu" role="group" aria-label="Choose a visual theme">
+          {themeOptions.map((theme) => (
+            <button
+              className="picker-option"
+              key={theme.value}
+              type="button"
+              aria-pressed={value === theme.value}
+              onClick={() => {
+                onChange(theme.value);
+                setOpen(false);
+              }}
+            >
+              <span className="theme-swatch" style={{ background: theme.color }} />
+              {theme.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function MusicStylePicker({
+  value,
+  onChange,
+}: {
+  value: MusicStyle;
+  onChange: (style: MusicStyle) => void;
+}) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <div className="picker-wrap">
+      <button
+        className="icon-control picker-trigger music-style-trigger"
+        type="button"
+        aria-label={`Change music, current track: ${musicLabels[value]}`}
+        aria-expanded={open}
+        aria-haspopup="true"
+        onClick={() => setOpen((isOpen) => !isOpen)}
+      >
+        <Music2 size={16} />
+        <span>{musicLabels[value]}</span>
+      </button>
+      {open && (
+        <div className="picker-menu" role="group" aria-label="Choose background music">
+          {musicStyles.map((style) => (
+            <button
+              className="picker-option"
+              key={style}
+              type="button"
+              aria-pressed={value === style}
+              onClick={() => {
+                onChange(style);
+                setOpen(false);
+              }}
+            >
+              {musicLabels[style]}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }
 
 function fireConfetti(intense = false) {
@@ -152,7 +259,6 @@ function makeGreetingCard(details: GreetingDetails, greeting: string) {
     "royal-gold": ["#050505", "#111b3b", "#ffd700"],
     "midnight-blue": ["#030b1c", "#102c54", "#b9d9ff"],
     "purple-galaxy": ["#100821", "#341363", "#e0b7ff"],
-    "snowy-wonderland": ["#071525", "#315a78", "#e0f5ff"],
   };
   const [start, end, accent] = palettes[details.theme];
   const background = context.createLinearGradient(0, 0, 1080, 1350);
@@ -230,6 +336,7 @@ export default function NewYearExperience({
 }: NewYearExperienceProps) {
   const [scene, setScene] = useState(0);
   const [details] = useState(initialDetails);
+  const [theme, setTheme] = useState(initialDetails.theme);
   const [storyIndex, setStoryIndex] = useState(0);
   const [countdown, setCountdown] = useState(5);
   const [burstKey, setBurstKey] = useState(0);
@@ -239,12 +346,14 @@ export default function NewYearExperience({
   const [skipAnimations, setSkipAnimations] = useState(initialSkipAnimations);
   const [musicEnabled, setMusicEnabled] = useState(false);
   const [musicPlaying, setMusicPlaying] = useState(false);
+  const [musicStyle, setMusicStyle] = useState<MusicStyle>("flute-piano");
   const [musicVolume, setMusicVolume] = useState(0.32);
   const [fullScreen, setFullScreen] = useState(false);
   const [shareStatus, setShareStatus] = useState("");
   const [downloadError, setDownloadError] = useState("");
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioUrlRef = useRef("");
+  const audioStyleRef = useRef<MusicStyle | null>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const reduceMotion = useReducedMotion();
   const recipientSalutation = "DEAR";
@@ -256,6 +365,10 @@ export default function NewYearExperience({
       window.localStorage.removeItem("new-year-revealed");
       const savedPreference = window.localStorage.getItem("new-year-music");
       setMusicEnabled(initialDetails.music || savedPreference === "on");
+      const savedStyle = musicStyles.find(
+        (style) => style === window.localStorage.getItem("new-year-track"),
+      );
+      if (savedStyle) setMusicStyle(savedStyle);
       const savedVolume = window.localStorage.getItem("new-year-volume");
       if (savedVolume) setMusicVolume(Math.min(1, Math.max(0, Number(savedVolume))));
     } catch (error) {
@@ -264,8 +377,11 @@ export default function NewYearExperience({
   }, [initialDetails.music]);
 
   const startMusic = useCallback(() => {
-    if (!audioRef.current) {
-      audioUrlRef.current = createCelebrationTrack();
+    if (!audioRef.current || audioStyleRef.current !== musicStyle) {
+      audioRef.current?.pause();
+      if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current);
+      audioUrlRef.current = createCelebrationTrack(musicStyle);
+      audioStyleRef.current = musicStyle;
       audioRef.current = new Audio(audioUrlRef.current);
       audioRef.current.loop = true;
     }
@@ -279,7 +395,7 @@ export default function NewYearExperience({
         console.warn("Background music could not start in this browser.", error);
         setShareStatus("Music could not start. Your greeting still works beautifully without it.");
       });
-  }, []);
+  }, [musicStyle]);
 
   const toggleMusic = () => {
     if (musicPlaying && audioRef.current) {
@@ -308,6 +424,37 @@ export default function NewYearExperience({
       window.localStorage.setItem("new-year-volume", String(value));
     } catch (error) {
       console.warn("Could not save the music volume.", error);
+    }
+  };
+
+  const changeMusicStyle = (style: MusicStyle) => {
+    setMusicStyle(style);
+    try {
+      window.localStorage.setItem("new-year-track", style);
+    } catch (error) {
+      console.warn("Could not save the music selection.", error);
+    }
+
+    const currentAudio = audioRef.current;
+    if (!currentAudio || audioStyleRef.current === style) return;
+    const shouldResume = musicPlaying && scene !== 8 && !currentAudio.paused;
+    currentAudio.pause();
+    if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current);
+    audioUrlRef.current = createCelebrationTrack(style);
+    audioStyleRef.current = style;
+    const nextAudio = new Audio(audioUrlRef.current);
+    nextAudio.loop = true;
+    nextAudio.volume = shouldResume ? musicVolume : 0;
+    audioRef.current = nextAudio;
+
+    if (shouldResume) {
+      void nextAudio.play().catch((error: unknown) => {
+        console.warn("The selected background music could not start.", error);
+        setShareStatus("Music could not start. Your greeting still works beautifully without it.");
+        setMusicPlaying(false);
+      });
+    } else if (musicPlaying) {
+      setMusicPlaying(false);
     }
   };
 
@@ -439,6 +586,7 @@ export default function NewYearExperience({
     const url = new URL(window.location.href);
     url.searchParams.delete("skip");
     url.searchParams.delete("to");
+    url.searchParams.set("theme", theme);
     return url.toString();
   };
 
@@ -467,7 +615,7 @@ export default function NewYearExperience({
   const downloadCard = () => {
     setDownloadError("");
     try {
-      const canvas = makeGreetingCard(details, greeting);
+      const canvas = makeGreetingCard({ ...details, theme }, greeting);
       canvas.toBlob((blob) => {
         if (!blob) {
           setDownloadError("The greeting card could not be rendered. Please try again.");
@@ -506,7 +654,7 @@ export default function NewYearExperience({
     : { duration: 0 };
 
   return (
-    <main className={`story-experience theme-${details.theme}`}>
+    <main className={`story-experience theme-${theme}`}>
       <div className="story-light story-light-one" aria-hidden="true" />
       <div className="story-light story-light-two" aria-hidden="true" />
       <div className="story-aurora" aria-hidden="true" />
@@ -519,6 +667,8 @@ export default function NewYearExperience({
           <span>A MAGICAL BEGINNING</span>
         </Link>
         <div className="story-tools">
+          <ThemePicker value={theme} onChange={setTheme} />
+          <MusicStylePicker value={musicStyle} onChange={changeMusicStyle} />
           <MusicControl
             enabled={musicEnabled}
             playing={musicPlaying}

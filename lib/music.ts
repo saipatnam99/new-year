@@ -5,7 +5,10 @@ type NoteEvent = {
   pan: number;
 };
 
-export function createCelebrationTrack() {
+export const musicStyles = ["flute-piano", "gentle-piano", "starlight-bells"] as const;
+export type MusicStyle = (typeof musicStyles)[number];
+
+export function createCelebrationTrack(style: MusicStyle = "flute-piano") {
   const sampleRate = 22050;
   const tempo = 82;
   const beat = 60 / tempo;
@@ -81,7 +84,7 @@ export function createCelebrationTrack() {
       if (phrase[step]) {
         fluteEvents.push({
           start,
-          duration: eighth * 0.94,
+          duration: eighth * (style === "starlight-bells" ? 1.7 : 0.94),
           frequency: phrase[step],
           pan: 0,
         });
@@ -123,7 +126,7 @@ export function createCelebrationTrack() {
           Math.sin(phase * 2.01) * 0.28 +
           Math.sin(phase * 3.9) * 0.1) *
         envelope *
-        0.095;
+        (style === "starlight-bells" ? 0.065 : style === "gentle-piano" ? 0.12 : 0.095);
       left += piano * (1 - note.pan);
       right += piano * (1 + note.pan);
     }
@@ -134,19 +137,45 @@ export function createCelebrationTrack() {
     const fluteNote = fluteEvents[fluteIndex];
     const fluteAge = time - fluteNote.start;
     if (fluteAge >= 0 && fluteAge < fluteNote.duration) {
-      const attack = Math.min(1, fluteAge / 0.055);
-      const release = Math.min(1, (fluteNote.duration - fluteAge) / 0.12);
-      const vibrato = Math.sin(2 * Math.PI * 5.2 * fluteAge) * 0.035;
-      const phase = 2 * Math.PI * fluteNote.frequency * fluteAge + vibrato;
-      const flute =
-        (Math.sin(phase) +
-          Math.sin(phase * 2) * 0.16 +
-          Math.sin(phase * 3) * 0.035) *
-        attack *
-        release *
-        0.17;
-      left += flute;
-      right += flute;
+      const phase = 2 * Math.PI * fluteNote.frequency * fluteAge;
+      if (style === "flute-piano") {
+        const attack = Math.min(1, fluteAge / 0.055);
+        const release = Math.min(1, (fluteNote.duration - fluteAge) / 0.12);
+        const vibrato = Math.sin(2 * Math.PI * 5.2 * fluteAge) * 0.035;
+        const flutePhase = phase + vibrato;
+        const flute =
+          (Math.sin(flutePhase) +
+            Math.sin(flutePhase * 2) * 0.16 +
+            Math.sin(flutePhase * 3) * 0.035) *
+          attack *
+          release *
+          0.17;
+        left += flute;
+        right += flute;
+      } else if (style === "gentle-piano") {
+        const envelope = (1 - Math.exp(-fluteAge * 90)) * Math.exp(-fluteAge * 2.8);
+        const pianoLead =
+          (Math.sin(phase) +
+            Math.sin(phase * 2) * 0.34 +
+            Math.sin(phase * 3.8) * 0.12) *
+          envelope *
+          0.13;
+        left += pianoLead;
+        right += pianoLead;
+      } else {
+        const envelope =
+          (1 - Math.exp(-fluteAge * 90)) *
+          Math.exp(-fluteAge * 2.5) *
+          Math.min(1, (fluteNote.duration - fluteAge) / 0.13);
+        const bell =
+          (Math.sin(phase) +
+            Math.sin(phase * 2.76) * 0.4 +
+            Math.sin(phase * 5.4) * 0.16) *
+          envelope *
+          0.12;
+        left += bell;
+        right += bell;
+      }
     }
 
     const fadeIn = Math.min(1, time / 0.35);

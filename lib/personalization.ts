@@ -13,7 +13,6 @@ export const themeNames = [
   "royal-gold",
   "midnight-blue",
   "purple-galaxy",
-  "snowy-wonderland",
 ] as const;
 
 export type ThemeName = (typeof themeNames)[number];
